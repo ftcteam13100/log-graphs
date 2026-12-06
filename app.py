@@ -218,7 +218,7 @@ def generateIndexHtml(baseDir=PATH_BASE):
 </div>
 
 <script>
-    const API = 'http://192.168.1.70:8000';
+    const API = 'http://192.168.1.15:8000';
     const LEGACY = '<Legacy>';
 
     const uploadBtn = document.getElementById('uploadBtn');
