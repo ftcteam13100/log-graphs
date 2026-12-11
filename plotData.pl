@@ -2,6 +2,7 @@
 
 use strict;
 use Scalar::Util qw(looks_like_number);
+use POSIX ();
 
 my @xAxisData;
 my @yAxisNames;
@@ -20,129 +21,28 @@ my $xValue;
 my $yValue;
 my $valCount;
 
-my @colors = ("orange", "green", "red", "blue", "brown", "purple", "palevioletred", "mediumvioletred", "darkolivegreen", "plum", "olive", "salmon", "slateblue", "gray");
+my @colors = ("orange", "green", "red", "blue", "brown", "purple", "palevioletred", "mediumvioletred", "darkolivegreen", "plum", "olive", "salmon", "slateblue", "gray", "teal", "gold", "deeppink", "saddlebrown", "dodgerblue", "black");
 my $numColors = scalar @colors;
 my @sides = ("right", "left");
 my $numSides = scalar @sides;
 
 my %range = (
-  "X" => [0, 144],
-  "Y" => [0, 144],
+  "posX" => [0, 144],
+  "posY" => [0, 144],
   "ProjectedX" => [0, 144],
   "ProjectedY" => [0, 144],
-  "shooterTarget" => [0, 2200],
-  "shooterVelocity" => [0, 2200],
-  "shooterAdjust" => [0, 2200],
-  "TurretTarget" => [0, 360],
-  "TurretActual" => [0, 360],
-  "ShooterTarget" => [0, 2100],
-    "ShooterActual" => [0, 2100],
+  "shooterTarget" => [0, 1600],
+  "shooterActual" => [0, 1600],
+  "shooterAdjust" => [0, 1600],
+  "turretTargetAngle" => [0, 360],
+  "turretActual" => [0, 360],
 );
-
-sub timestamp2Num
-{
-    my $ts = $_[0];
-    $ts =~ s/[:-\sTZ]//g;
-
-    return $ts if(length($ts) < 14);
-
-    my $yr = substr($ts, 0, 4);
-    my $mon = substr($ts, 4, 2);
-    my $day = substr($ts, 6, 2);
-    my $hr = substr($ts, 8, 2);
-    my $min = substr($ts, 10, 2);
-    my $sec = substr($ts, 12, 2);
-
-    my $t = 0;
-    $t += 31 if($mon == 2);
-    $t += 59 if($mon == 3);
-    $t += 90 if($mon == 4);
-    $t += 120 if($mon == 5);
-    $t += 151 if($mon == 6);
-    $t += 181 if($mon == 7);
-    $t += 212 if($mon == 8);
-    $t += 243 if($mon == 9);
-    $t += 273 if($mon == 10);
-    $t += 304 if($mon == 11);
-    $t += 334 if($mon == 12);
-
-    $t += ($day - 1);
-
-    $t *= 24;
-    $t += $hr;
-
-    $t *= 60;
-    $t += $min;
-
-    $t *= 60;
-    $t += $sec;
-
-    return $t;
-}
-
-sub num2Timestamp
-{
-    my $ts = $_[0];
-    return $ts if($ts < (30 * 60 * 10000)); # Timestamp is in millisec as data is less than 30 mins
-
-    my $urlEscape = $_[1];
-
-    my $sec = $ts % 60;
-    $ts = int($ts/60);
-
-    my $min = $ts % 60;
-    $ts = int($ts/60);
-
-    my $hr = $ts % 24;
-    my $day = int($ts/24);
-
-    my $mon = 0;
-    if($day < 31) { $mon = 1; }
-    elsif($day < 59) { $mon = 2; $day -= 31; }
-    elsif($day < 90) { $mon = 3; $day -= 59; }
-    elsif($day < 120) { $mon = 4; $day -= 90; }
-    elsif($day < 151) { $mon = 5; $day -= 120; }
-    elsif($day < 181) { $mon = 6; $day -= 151; }
-    elsif($day < 212) { $mon = 7; $day -= 181; }
-    elsif($day < 243) { $mon = 8; $day -= 212; }
-    elsif($day < 273) { $mon = 9; $day -= 243; }
-    elsif($day < 304) { $mon = 10; $day -= 273; }
-    elsif($day < 334) { $mon = 11; $day -= 304; }
-    elsif($day < 365) { $mon = 12; $day -= 334; }
-    else { return "Invalid"; }
-
-    $day += 1;
-    my $yr = 2021;
-
-    return sprintf("%04d-%02d-%02d %02d:%02d:%02d", $yr, $mon, $day, $hr, $min, $sec);
-}
 
 sub categoryCmpValues
 {
     return $a <=> $b if(looks_like_number($a) && looks_like_number($b));
 
-    if("${a}.${b}" =~ /^(\d+)\.(\d+)\.(\d+)\.(\d+)\.(\d+)\.(\d+)$/)
-    {
-        if($1 == $4)
-        {
-            if($2 == $5)
-            {
-                return $3 <=> $6;
-            }
-            else
-            {
-                return $2 <=> $5;
-            }
-        }
-        else
-        {
-            return $1 <=> $4;
-        }
-    }
-    else
-    {
-        return $a cmp $b;
-    }
+    return $a cmp $b;
 }
 
 sub generateHTML
@@ -340,9 +240,6 @@ if($#ARGV < 0 || $ARGV[0] eq "-h")
     print "\tInput file should be csv with 1st column as time and with header line.\n";
     print "\tParam names are exact match of the first word in the header names e.g., \"Tx_LO\" matches  \"Tx_LO\" and \"Tx_LO (GHz)\".\n";
     print "\tOptional Paramters\n";
-    print "\t\t-u - Include usec from 2nd column in timestamp\n";
-    print "\t\t-s:<start time and date> - E.g., 2021-08-18 10:21:43 or 20210818102143 etc. If Hr, Min or Sec is not specified, it is filled with 00\n";
-    print "\t\t-e:<end   time and date> - E.g., 2021-08-18 10:21:43 or 20210818102143 etc. If Hr, Min or Sec is not specified, it is filled with 23 for hr, 59 for Min and 59 for sec\n";
     print "\t\t-n:<num> - Only first few paramters will be visible, and rest will be available to turn on\n";
     exit;
 }
@@ -358,33 +255,9 @@ while($ARGV[0] =~ /^-([senu]):*(.*)/)
     my $opt = $1;
     my $val = $2;
     my $len;
-    if($opt eq "s")
-    {
-        $val =~ s/[TZ\-\:\s]//g;
-        $len = length($val);
-        $val .= "000000" if($len == 8);
-        $val .= "0000" if($len == 10);
-        $val .= "00" if($len == 12);
-        $startTime = &timestamp2Num($val);
-        $outputFile .= "_s$val";
-    }
-    elsif($opt eq "e")
-    {
-        $val =~ s/[TZ\-\:\s]//g;
-        $len = length($val);
-        $val .= "235959" if($len == 8);
-        $val .= "5959" if($len == 10);
-        $val .= "59" if($len == 12);
-        $endTime = &timestamp2Num($val);
-        $outputFile .= "_e$val";
-    }
-    elsif($opt eq "n")
+    if($opt eq "n")
     {
        $numVisible = $val;
-    }
-    elsif($opt eq "u")
-    {
-        $useUsec = 1;
     }
 
     shift(@ARGV);
@@ -419,51 +292,202 @@ foreach my $paramName (@paramNames)
     }
 }
 
-# Parse each line and collect data to be plotted
-my $prevTimeNum = 0;
-my $curTimeNum;
+my $loopTimeIdx = $#yAxisNames + 2;
+push(@yAxisIdxs, $loopTimeIdx);
+push(@yAxisNames, "loopTime");
+push(@yAxisType, 1); # Initialize as linear. While parsing data if any value is non-numerical, change it to category
+push(@yAxisDataMin, "");
+push(@yAxisDataMax, "");
+
+my $shooterErrorIdx = $#yAxisNames + 2;
+push(@yAxisIdxs, $shooterErrorIdx);
+push(@yAxisNames, "shooterError");
+push(@yAxisType, 1); # Initialize as linear. While parsing data if any value is non-numerical, change it to category
+push(@yAxisDataMin, "");
+push(@yAxisDataMax, "");
+
+my $turretActualIdx = $#yAxisNames + 2;
+push(@yAxisIdxs, $turretActualIdx);
+push(@yAxisNames, "turretActual");
+push(@yAxisType, 1);
+push(@yAxisDataMin, "");
+push(@yAxisDataMax, "");
+
+my $turretErrorIdx = $#yAxisNames + 2;
+push(@yAxisIdxs, $turretErrorIdx);
+push(@yAxisNames, "turretError");
+push(@yAxisType, 1);
+push(@yAxisDataMin, "");
+push(@yAxisDataMax, "");
+
+my $robotVelocityIdx = $#yAxisNames + 2;
+push(@yAxisIdxs, $robotVelocityIdx);
+push(@yAxisNames, "robotVelocity");
+push(@yAxisType, 1);
+push(@yAxisDataMin, "");
+push(@yAxisDataMax, "");
+
+# Read all the data first
+my @allRows;
 while($line = <INFILE>)
 {
     $line =~ s/\s+$//;
-    @statsFields = split(/\,\s*/, $line);
+    next if($line eq "");
+    push @allRows, [split(/\,\s*/, $line)];
+}
+close(INFILE);
 
-    $curTimeNum = &timestamp2Num($statsFields[0]);
+# Find the target angle and encoder columns
+my $targetCol = -1;
+my $relPosCol = -1;
+foreach my $i (0..$#headerNames)
+{
+    $targetCol = $i if($headerNames[$i] eq "turretTargetAngle");
+    $relPosCol = $i if($headerNames[$i] eq "turretRelPosition");
+}
 
-    next if($startTime && $curTimeNum < $startTime);
-    last if($endTime && $curTimeNum > $endTime);
-    next if($prevTimeNum && $curTimeNum <= $prevTimeNum);
+# Encoder mapping. The encoder has 8192 counts/rev, its zero is arbitrary at startup and it
+# increases in the direction opposite to turretTargetAngle:
+#   turretActual = turretOffset - turretRelPosition * 360 / 8192  (mod 360)
+# The offset is found from periods where both target and encoder are static (target == actual there).
+my $countsPerRev = 8192;
+my $degPerCount = 360.0 / $countsPerRev;
+my $staticTargetTol = 0.1;  # degrees
+my $staticCountTol = 2;     # counts
+my $minStaticSamples = 3;
+my $turretOffset = 0;
+my $pi = 3.14159265358979;
 
-#    if($prevTimeNum && $curTimeNum != $prevTimeNum+1)
-#    {
-#        foreach my $timeNum ($prevTimeNum+1 .. $curTimeNum-1)
-#        {
-#            my $timeStr = &num2Timestamp($timeNum);
-#            $timeStr .= ".0" if($useUsec);
-#            push @xAxisData, $timeStr;
-#            foreach $idx (0..$#yAxisIdxs)
-#            {
-#                push @{$yAxisDataArrays[$idx]}, "";
-#            }
-#        }
-#    }
+sub wrap180
+{
+    my $a = $_[0];
+    $a -= 360 * POSIX::floor(($a + 180) / 360);
+    return $a;
+}
 
-    if($useUsec)
+sub wrap360
+{
+    my $a = $_[0];
+    $a -= 360 * POSIX::floor($a / 360);
+    return $a;
+}
+
+if($targetCol >= 0 && $relPosCol >= 0)
+{
+    my @runOffsets;
+    my $runLen = 0;
+    my @runSum;
+    my ($sumSin, $sumCos, $totalWeight) = (0, 0, 0);
+    my $numRuns = 0;
+
+    my $flush = sub {
+        if($runLen >= $minStaticSamples)
+        {
+            # circular mean of the offsets in this run, weighted by run length
+            my ($s, $c) = (0, 0);
+            foreach my $o (@runOffsets) { $s += sin($o * $pi / 180); $c += cos($o * $pi / 180); }
+            my $mean = atan2($s, $c) * 180 / $pi;
+            $sumSin += $runLen * sin($mean * $pi / 180);
+            $sumCos += $runLen * cos($mean * $pi / 180);
+            $totalWeight += $runLen;
+            $numRuns++;
+        }
+        @runOffsets = ();
+        $runLen = 0;
+    };
+
+    foreach my $i (0..$#allRows)
     {
-        push @xAxisData, "$statsFields[0].$statsFields[1]";
+        my $t = $allRows[$i][$targetCol];
+        my $r = $allRows[$i][$relPosCol];
+        next if(!looks_like_number($t) || !looks_like_number($r));
+        my $offset = $t + $r * $degPerCount;
+
+        if($i > 0 && $runLen > 0
+           && abs(wrap180($t - $allRows[$i-1][$targetCol])) <= $staticTargetTol
+           && abs($r - $allRows[$i-1][$relPosCol]) <= $staticCountTol)
+        {
+            push @runOffsets, $offset;
+            $runLen++;
+        }
+        else
+        {
+            $flush->();
+            push @runOffsets, $offset;
+            $runLen = 1;
+        }
+    }
+    $flush->();
+
+    if($totalWeight > 0)
+    {
+        $turretOffset = wrap360(atan2($sumSin, $sumCos) * 180 / $pi);
+        printf STDERR "Turret mapping: offset %.3f deg found from %d static periods (%d samples)\n", $turretOffset, $numRuns, $totalWeight;
     }
     else
     {
-        push @xAxisData, $statsFields[0];
+        print STDERR "Warning: no static periods found for turret mapping, using offset 0\n";
     }
+}
+
+# Parse each line and collect data to be plotted
+my $startTimeNum = 0;
+my $curTimeNum;
+my $prevTimeNum = 0;
+my $shooterError = 0;
+my ($posXCol, $posYCol) = (-1, -1);
+foreach my $i (0..$#headerNames)
+{
+    $posXCol = $i if($headerNames[$i] eq "posX");
+    $posYCol = $i if($headerNames[$i] eq "posY");
+}
+my ($prevPosX, $prevPosY);
+foreach my $row (@allRows)
+{
+    @statsFields = @$row;
+
+    if($startTimeNum == 0)
+    {
+    	$startTimeNum = $statsFields[0];
+    }
+
+    $curTimeNum = $statsFields[0] - $startTimeNum;
+    my $loopTime = $curTimeNum - $prevTimeNum;
+    push @statsFields, $loopTime;
+    $prevTimeNum = $curTimeNum;
+
+    $shooterError = $statsFields[5] - $statsFields[4] if($statsFields[5] > 0);
+    push @statsFields, $shooterError;
+
+    my $turretActual = "";
+    my $turretError = "";
+    if($targetCol >= 0 && $relPosCol >= 0 && looks_like_number($statsFields[$relPosCol]) && looks_like_number($statsFields[$targetCol]))
+    {
+        $turretActual = wrap360($turretOffset - $statsFields[$relPosCol] * $degPerCount);
+        $turretError = wrap180($turretActual - $statsFields[$targetCol]);
+    }
+    push @statsFields, $turretActual;
+    push @statsFields, $turretError;
+
+    # robotVelocity in inches/sec from change in posX/posY; time is in msec
+    my $robotVelocity = 0;
+    if($posXCol >= 0 && $posYCol >= 0 && defined $prevPosX && $loopTime > 0)
+    {
+        my $dx = $statsFields[$posXCol] - $prevPosX;
+        my $dy = $statsFields[$posYCol] - $prevPosY;
+        $robotVelocity = sqrt($dx * $dx + $dy * $dy) / $loopTime * 1000;
+    }
+    $prevPosX = $statsFields[$posXCol];
+    $prevPosY = $statsFields[$posYCol];
+    push @statsFields, $robotVelocity;
+
+    push @xAxisData, $curTimeNum;
 
     foreach $idx (0..$#yAxisIdxs)
     {
         push @{$yAxisDataArrays[$idx]}, $statsFields[$yAxisIdxs[$idx]];
         $yAxisType[$idx] = 0 if($yAxisType[$idx] && $statsFields[$yAxisIdxs[$idx]] ne "" && !looks_like_number($statsFields[$yAxisIdxs[$idx]]));
     }
-
-    $prevTimeNum = $curTimeNum;
 }
-close(INFILE);
 
 &generateHTML($outputFile);
