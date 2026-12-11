@@ -320,9 +320,9 @@ push(@yAxisType, 1);
 push(@yAxisDataMin, "");
 push(@yAxisDataMax, "");
 
-my $robotVelocityIdx = $#yAxisNames + 2;
-push(@yAxisIdxs, $robotVelocityIdx);
-push(@yAxisNames, "robotVelocity");
+my $robotSpeedIdx = $#yAxisNames + 2;
+push(@yAxisIdxs, $robotSpeedIdx);
+push(@yAxisNames, "robotSpeed");
 push(@yAxisType, 1);
 push(@yAxisDataMin, "");
 push(@yAxisDataMax, "");
@@ -469,17 +469,17 @@ foreach my $row (@allRows)
     push @statsFields, $turretActual;
     push @statsFields, $turretError;
 
-    # robotVelocity in inches/sec from change in posX/posY; time is in msec
-    my $robotVelocity = 0;
+    # robotSpeed in inches/sec from change in posX/posY; time is in msec
+    my $robotSpeed = 0;
     if($posXCol >= 0 && $posYCol >= 0 && defined $prevPosX && $loopTime > 0)
     {
         my $dx = $statsFields[$posXCol] - $prevPosX;
         my $dy = $statsFields[$posYCol] - $prevPosY;
-        $robotVelocity = sqrt($dx * $dx + $dy * $dy) / $loopTime * 1000;
+        $robotSpeed = sqrt($dx * $dx + $dy * $dy) / $loopTime * 1000;
     }
     $prevPosX = $statsFields[$posXCol];
     $prevPosY = $statsFields[$posYCol];
-    push @statsFields, $robotVelocity;
+    push @statsFields, $robotSpeed;
 
     push @xAxisData, $curTimeNum;
 
