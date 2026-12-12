@@ -249,6 +249,8 @@ my $inputFile = pop @ARGV;
 my $outputFile = $inputFile;
 $outputFile =~ s/\.csv$//;
 $outputFile =~ s/CSV\//HTML\//;
+my $outputFile2 = $inputFile;
+$outputFile2 =~ s/CSV\//CSV2\//;
 
 while($ARGV[0] =~ /^-([senu]):*(.*)/)
 {
@@ -430,6 +432,9 @@ if($targetCol >= 0 && $relPosCol >= 0)
     }
 }
 
+open (OUTFILE2, ">$outputFile2");
+print OUTFILE2 "time,posX,posY,heading,shooterTarget,shooterActual,shooterThrottle,turretTargetAngle,turretRelPosition,turretVelocity,transferVelocity,loopTime,shooterError,turretActual,turretError,robotSpeed\n";
+
 # Parse each line and collect data to be plotted
 my $startTimeNum = 0;
 my $curTimeNum;
@@ -481,6 +486,10 @@ foreach my $row (@allRows)
     $prevPosY = $statsFields[$posYCol];
     push @statsFields, $robotSpeed;
 
+    shift @statsFields;
+    unshift @statsFields, $curTimeNum;
+    print OUTFILE2 join(",", @statsFields), "\n";
+
     push @xAxisData, $curTimeNum;
 
     foreach $idx (0..$#yAxisIdxs)
@@ -489,5 +498,6 @@ foreach my $row (@allRows)
         $yAxisType[$idx] = 0 if($yAxisType[$idx] && $statsFields[$yAxisIdxs[$idx]] ne "" && !looks_like_number($statsFields[$yAxisIdxs[$idx]]));
     }
 }
+close(OUTFILE2);
 
 &generateHTML($outputFile);
