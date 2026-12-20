@@ -35,7 +35,7 @@ my %range = (
   "shooterActual" => [0, 2500],
   "shooterAdjust" => [0, 2500],
   "shooterThrottle" => [0, 1],
-  "turretTargetAngle" => [0, 360],
+  "turretTarget" => [0, 360],
   "turretActual" => [0, 360],
 );
 
