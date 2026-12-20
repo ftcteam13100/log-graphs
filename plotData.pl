@@ -31,9 +31,9 @@ my %range = (
   "posY" => [0, 144],
   "ProjectedX" => [0, 144],
   "ProjectedY" => [0, 144],
-  "shooterTarget" => [0, 1600],
-  "shooterActual" => [0, 1600],
-  "shooterAdjust" => [0, 1600],
+  "shooterTarget" => [0, 2500],
+  "shooterActual" => [0, 2500],
+  "shooterAdjust" => [0, 2500],
   "turretTargetAngle" => [0, 360],
   "turretActual" => [0, 360],
 );
